@@ -1,0 +1,11 @@
+.venv/
+.pio/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+
+*.log
+*.sqlite
+*.db
+
+.DS_Store

@@ -1,0 +1,14 @@
+{
+  "name": "toolchain-riscv32-esp",
+  "version": "8.4.0+2021r2-patch5",
+  "description": "Local placeholder for ESP32-S3 Arduino builds that do not use the RISC-V ULP toolchain.",
+  "keywords": [
+    "toolchain",
+    "riscv32",
+    "esp"
+  ],
+  "system": [
+    "darwin_arm64",
+    "darwin_x86_64"
+  ]
+}
