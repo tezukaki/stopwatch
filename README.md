@@ -1,45 +1,47 @@
+**English** | [简体中文](README.zh-CN.md)
+
 # M5 StopWatch Codex Pet
 
-这个工程把 Codex 桌面宠物图集转换成 M5Stack StopWatch 可显示的 RGB565 帧，并在圆屏上显示 Codex 状态面板：宠物动画、MODEL / EFFORT、使用量、活动时间、任务摘要、电量和时钟。
+This project converts a Codex desktop pet spritesheet into RGB565 frames that can be displayed on an M5Stack StopWatch. It also provides a circular Codex status dashboard with pet animations, MODEL / EFFORT indicators, usage metrics, activity time, task summaries, battery level, and a clock.
 
-## 功能
+## Features
 
-- `src/main.cpp`：StopWatch 固件，读取 LittleFS 中的宠物帧并绘制仪表 UI。
-- `data/pet/`：上传到 LittleFS 的 RGB565 帧资源和 `manifest.json`。
-- `scripts/convert_pet.py`：把 Codex 宠物 `spritesheet.webp` 转换为 StopWatch 帧资源。
-- `scripts/sync_codex_usage.py`：读取本机 Codex Usage、`~/.codex/config.toml` 和 `~/.codex/sessions`，通过 BLE、USB 或 WiFi 同步到 StopWatch。
-- `tests/`：同步协议、资源转换和固件配置回归测试。
+- `src/main.cpp`: StopWatch firmware that reads pet frames from LittleFS and renders the dashboard UI.
+- `data/pet/`: RGB565 frame assets and `manifest.json` uploaded to LittleFS.
+- `scripts/convert_pet.py`: Converts a Codex pet `spritesheet.webp` into StopWatch frame assets.
+- `scripts/sync_codex_usage.py`: Reads local Codex Usage data, `~/.codex/config.toml`, and `~/.codex/sessions`, then syncs them to the StopWatch over BLE, USB, or WiFi.
+- `tests/`: Regression tests for the sync protocol, asset conversion, and firmware configuration.
 
-## 环境准备
+## Prerequisites
 
-需要 Python 3、PlatformIO 和 M5Stack StopWatch。建议在项目根目录创建虚拟环境：
+You need Python 3, PlatformIO, and an M5Stack StopWatch. Create a virtual environment in the project root:
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-如果 Codex Usage 可执行文件不在项目相邻目录，可以显式指定：
+If the Codex Usage executable is not located next to the project, specify it explicitly:
 
 ```bash
 export CODEX_USAGE_BINARY="/path/to/CodexUsageMenuBar"
 ```
 
-如果系统没有自动识别串口，先查询设备端口：
+If your system does not detect the serial port automatically, find the device port first. On macOS:
 
 ```bash
 ls /dev/cu.* | grep -Ei 'usb|modem|serial'
 ```
 
-之后可以通过环境变量复用：
+You can then reuse it through an environment variable:
 
 ```bash
 export STOPWATCH_PORT="/dev/cu.usbmodemXXXX"
 ```
 
-## 生成宠物资源
+## Generate Pet Assets
 
-默认读取当前用户的 Codex 宠物图集：
+By default, the converter reads the Codex pet spritesheet from the current user's Codex pet directory:
 
 ```bash
 .venv/bin/python scripts/convert_pet.py \
@@ -48,11 +50,11 @@ export STOPWATCH_PORT="/dev/cu.usbmodemXXXX"
   --pet-id xiaolan
 ```
 
-生成结果会写入 `data/pet/`。`manifest.json` 只记录源文件名，不记录本机绝对路径。
+Generated files are written to `data/pet/`. The generated `manifest.json` records only the source filename and does not expose an absolute local path.
 
-## 构建和烧录
+## Build and Flash
 
-默认 `default_16MB.csv` 的文件系统空间不够放完整宠物资源，本工程使用 `partitions_16m_littlefs.csv` 给 LittleFS 预留空间。
+The default `default_16MB.csv` filesystem is not large enough for the complete pet assets. This project uses `partitions_16m_littlefs.csv` to reserve additional space for LittleFS.
 
 ```bash
 .venv/bin/pio run
@@ -60,52 +62,52 @@ export STOPWATCH_PORT="/dev/cu.usbmodemXXXX"
 .venv/bin/pio run --target upload --upload-port "$STOPWATCH_PORT"
 ```
 
-查看串口日志：
+Monitor serial output:
 
 ```bash
 .venv/bin/pio device monitor --port "$STOPWATCH_PORT" --baud 115200
 ```
 
-也可以短暂读取一次启动日志：
+You can also capture a short startup log:
 
 ```bash
 .venv/bin/python scripts/read_serial_once.py --port "$STOPWATCH_PORT"
 ```
 
-## BLE 同步
+## BLE Sync
 
-推荐优先使用 BLE。默认 HTTP 服务只监听 `127.0.0.1`，浏览器页面每 15 秒把本机 Codex 状态通过 Web Bluetooth 写入 StopWatch，StopWatch 不需要连接 WiFi。
+BLE is the recommended sync method. The HTTP service listens only on `127.0.0.1` by default. Every 15 seconds, the browser page sends the local Codex status to the StopWatch through Web Bluetooth, so the StopWatch does not need a WiFi connection.
 
 ```bash
 .venv/bin/python -u scripts/sync_codex_usage.py --serve-http --http-port 8765
 ```
 
-打开：
+Open:
 
 ```text
 http://127.0.0.1:8765/ble
 ```
 
-点击“连接并开始同步”。页面会把同步包拆成短 BLE 写入，最后发送 `CUX|commit=1` 让设备端原子提交。
+Click **连接并开始同步** (Connect and start syncing). The page sends the sync packet as short BLE writes and finishes with `CUX|commit=1`, allowing the device to apply the update atomically.
 
-## USB 串口同步
+## USB Serial Sync
 
-前台验证一次：
+Run a one-time foreground check:
 
 ```bash
 .venv/bin/python scripts/sync_codex_usage.py --once --stdout
 .venv/bin/python scripts/sync_codex_usage.py --once --port "$STOPWATCH_PORT"
 ```
 
-持续同步：
+Run continuous sync:
 
 ```bash
 .venv/bin/python -u scripts/sync_codex_usage.py --port "$STOPWATCH_PORT" --interval 15
 ```
 
-## WiFi 同步
+## WiFi Sync
 
-WiFi 模式会让 StopWatch 直接访问电脑上的 `/codex` 接口。只有在你理解暴露范围时才建议启用局域网监听：
+In WiFi mode, the StopWatch accesses the `/codex` endpoint directly from your computer. Enable LAN access only when you understand what the endpoint exposes:
 
 ```bash
 .venv/bin/python -u scripts/sync_codex_usage.py \
@@ -114,39 +116,39 @@ WiFi 模式会让 StopWatch 直接访问电脑上的 `/codex` 接口。只有在
   --http-port 8765
 ```
 
-然后通过 USB 写入 WiFi 配置：
+Then send the WiFi configuration to the StopWatch over USB:
 
 ```bash
 .venv/bin/python scripts/sync_codex_usage.py \
   --send-wifi-config \
-  --ssid "你的 WiFi 名称" \
-  --password "你的 WiFi 密码" \
-  --url "http://你的电脑局域网 IP:8765/codex" \
+  --ssid "YOUR_WIFI_NAME" \
+  --password "YOUR_WIFI_PASSWORD" \
+  --url "http://YOUR_COMPUTER_LAN_IP:8765/codex" \
   --port "$STOPWATCH_PORT"
 ```
 
-设备会把 SSID、密码和 URL 保存到 NVS，后续重启后继续使用。固件不会把 SSID 或密码打印到串口日志。
+The device stores the SSID, password, and URL in NVS and reuses them after a restart. The firmware does not print the SSID or password to the serial log.
 
-## 隐私和安全
+## Privacy and Security
 
-- `/codex` 会返回当前模型、推理档位、Codex Usage 使用量、估算活动时间、最近任务标题和摘要。默认只监听 `127.0.0.1`，不要在不可信网络中使用 `--host 0.0.0.0`。
-- `scripts/sync_codex_usage.py` 会读取 `~/.codex/config.toml`、`~/.codex/sessions`、`~/.codex/state_5.sqlite` 和 `~/.codex/session_index.jsonl`，但同步包会做长度裁剪和字段清洗。
-- WiFi 配置会存储在设备 NVS 中。转让或公开演示设备前，建议擦除 flash 或重新烧录并清空 NVS。
-- `*.log`、本地数据库、虚拟环境和 PlatformIO 构建产物已加入 `.gitignore`，不要提交本机运行日志。
+- `/codex` returns the active model, reasoning effort, Codex Usage metrics, estimated activity time, recent task titles, and task summaries. It listens only on `127.0.0.1` by default. Do not use `--host 0.0.0.0` on an untrusted network.
+- `scripts/sync_codex_usage.py` reads `~/.codex/config.toml`, `~/.codex/sessions`, `~/.codex/state_5.sqlite`, and `~/.codex/session_index.jsonl`. Packet fields are sanitized and length-limited before synchronization.
+- WiFi credentials are stored in the device NVS. Erase the flash, or reflash the device and clear NVS, before transferring the device or using it in a public demonstration.
+- `*.log`, local databases, virtual environments, and PlatformIO build artifacts are excluded by `.gitignore`. Do not commit local runtime logs.
 
-## 验证
+## Validation
 
 ```bash
 .venv/bin/python -m unittest discover -v
 .venv/bin/pio run
 ```
 
-如果没有虚拟环境，也可以先使用系统 Python 跑单元测试：
+If you do not have a virtual environment yet, you can run the unit tests with the system Python first:
 
 ```bash
 python3 -m unittest discover -v
 ```
 
-## 授权注意
+## Asset Licensing Notice
 
-本仓库包含从宠物图集生成的 `data/pet/*.rgb565` 资源。公开发布前请确认原始宠物图集和派生资源具备可分发授权；如果没有，请移除 `data/pet/` 并让用户自行转换本地资源。
+This repository contains `data/pet/*.rgb565` assets generated from a pet spritesheet. Before publishing or redistributing the repository, make sure that the original spritesheet and its derived assets are licensed for redistribution. Otherwise, remove `data/pet/` and require users to convert their own local assets.
